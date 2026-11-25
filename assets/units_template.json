@@ -1,0 +1,14 @@
+{
+  "book": "rice",
+  "title": "Rice's Encyclopedia of Silk Magic Vol. 1",
+  "source_pdf": "books/rice's encyclopedia of silk magic vol 1.pdf",
+  "total_pages": 533,
+  "printed_offset": -11,
+  "page_images": "1653x2339 @200dpi, 白底黑字（白占比 89.9%）",
+  "layout": "双栏密排；页眉含书名+页码+章名，全部丢弃",
+  "units": [
+    {"id": "R01", "start": 1, "end": 43, "section": "前置（版权/目录）+ Chapter One 起始"},
+    {"id": "R02", "start": 44, "end": 87, "section": "Chapter One–Two"},
+    {"id": "R03", "start": 88, "end": 131, "section": "Chapter Two–Three"}
+  ]
+}

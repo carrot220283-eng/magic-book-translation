@@ -1,0 +1,58 @@
+name: validate
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install pymupdf fonttools pypdfium2
+
+      - name: Compile every script
+        run: python -m compileall -q scripts
+
+      - name: Skill structure
+        run: |
+          python - <<'PY'
+          import os, re, sys
+          root = os.path.basename(os.getcwd())
+          text = open("SKILL.md", encoding="utf-8").read()
+          assert text.startswith("---"), "SKILL.md must start with frontmatter"
+          fm = text.split("---", 2)[1]
+          name = re.search(r"^name:\s*(\S+)", fm, re.M).group(1)
+          desc = re.search(r"description:\s*>-?\s*\n((?:\s{2,}.*\n)+)", text)
+          assert name == root, f"name {name!r} != directory {root!r}"
+          if desc:
+              n = len(" ".join(l.strip() for l in desc.group(1).splitlines()))
+              assert n <= 1024, f"description too long: {n}"
+          files = [f for f in os.listdir("scripts") if f.endswith(".py")]
+          assert len(files) == 15, f"expected 15 scripts, found {len(files)}"
+          print("skill structure OK:", name, len(files), "scripts")
+          PY
+
+      - name: Every script answers --help
+        run: |
+          for f in scripts/*.py; do
+            python "$f" --help > /dev/null || { echo "FAIL $f"; exit 1; }
+          done
+          echo "all scripts respond to --help"
+
+      - name: No personal absolute paths
+        run: |
+          if grep -rnE '[A-Za-z]:\\(Users|SKILL|MAGIC|projects|Documents)' --include='*.md' --include='*.py' --exclude-dir=.git .; then
+            echo "personal absolute path found"; exit 1
+          fi
+          echo "no personal absolute paths"
