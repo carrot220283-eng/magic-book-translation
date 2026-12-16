@@ -32,6 +32,8 @@ description: >-
 `python -c "import pymupdf, fontTools, pypdfium2"` 必须过：PyMuPDF ≥1.24 + fontTools + pypdfium2（双引擎校验）。
 字体：正文 CJK 用 `msyh.ttc`，英文标题用 `timesbd.ttf` / `times.ttf`；默认读 `%WINDIR%\Fonts`，
 别处用 `--fonts-dir <dir>` 或环境变量 `MAGIC_FONTS_DIR`。
+正文 CJK 字体必须是 **glyf 版 TrueType**：CFF/CID 字体（如系统 Noto CJK）子集后中文渲染为空白
+且 QA 会误报 PASS（pitfalls #32）；换字体来源后先渲染一页中文亲眼确认。
 
 ## 1. 第 0 步 — 判书型（必跑，先报再动手）
 

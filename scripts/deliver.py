@@ -117,7 +117,10 @@ def main(argv=None):
 
     dest = os.path.abspath(args.dest)
     os.makedirs(dest, exist_ok=True)
-    stem = os.path.splitext(safe_name(args.name or os.path.basename(proj) + ".pdf"))[0]
+    # Only a trailing .pdf is an extension here. splitext() would truncate a
+    # magazine name like "Genii Vol 31 No.01 1966-09 中文对照版" at "No.01".
+    raw_name = safe_name(args.name or os.path.basename(proj) + ".pdf")
+    stem = raw_name[:-4] if raw_name.lower().endswith(".pdf") else raw_name
     final = os.path.join(dest, stem + ".pdf")
 
     n_src, fonts = font_names(src)

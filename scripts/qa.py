@@ -30,7 +30,7 @@ EXPECT = {
     "dual": ["DualBook CN", "Dual Head", "Dual Head Regular"],
 }
 PAGE_RE = re.compile(r"^第\s*(\d+)\s*页$")
-SRC_RE = re.compile(r"^原书第\s*(\d+)\s*页")
+SRC_RE = re.compile(r"原书第\s*(\d+)\s*页")  # footer may not extract first; separator may extract as bullet with some CJK fonts
 
 
 def _utf8_stdout():
@@ -106,7 +106,9 @@ def check_source_numbers(doc, allow_gaps=False):
             continue
         num = int(m.group(1))
         part = 1
-        m2 = re.search(r"·\s*译文\s*(\d+)", text)
+        # part number must sit on the footer line itself; a body heading like
+        # "4 POSES" / "25 Years Ago" on the next extracted line is not a part
+        m2 = re.search(r"[·•][ ]*译文[ ]*(\d+)[ ]*(?:\n|$)", text)
         if m2:
             part = int(m2.group(1))
         seq.append((num, part, i + 1))
