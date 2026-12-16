@@ -6,10 +6,11 @@
 
 # magic-book-translation
 
-An **Agent Skill** that turns a magic-book PDF into a Chinese edition, end to end:
+An **Agent Skill** that turns a magic-book or magic-magazine PDF into a Chinese edition, end to end:
 
 - **Route A — vector text** (real text layer, extractable fonts): rebuild as a reflowed A4 book.
 - **Route B/C — scanned book** (page images, maybe a stale OCR layer): build a facing edition, **translation on the left, the untouched original page on the right**.
+- **Magazine mode** — magazines are not books: before dispatch, build a per-page content map and grade content A/B/C/D. Trick teaching, features, columns and reports are fully translated; advertisements get a Chinese summary (product, effect, price, dealer); covers, indexes and subscription/agent lists keep the original page with a note. `check_dual.py` reads the project's `grades.tsv` and exempts C/D pages from the zh/en length ratio.
 
 Both routes share the parts that actually hurt: paragraph/heading reconstruction, CJK typesetting with 禁则, subset fonts that cannot fall back, TOC + bookmarks + page numbers, structural QA, and atomic delivery.
 
@@ -133,10 +134,11 @@ python scripts/merge_units.py work/proj                      # merge into book l
 
 ## 中文简介
 
-这是一个把**魔术书 PDF** 做成**中文版**的 Agent Skill，两条路线：
+这是一个把**魔术书 / 魔术杂志 PDF** 做成**中文版**的 Agent Skill，两条路线：
 
 - **A 类矢量文字书** → A4 整栏重排（相对字号判标题、8 朝向校验插图、TextWriter 批量写、目录/书签/页码重建）
 - **B/C 类扫描书** → **左译文 / 右原页**对照版（模型看图逐页重写，不用旧 OCR 层；三字体子集；页配对与覆盖率校验；单元化派工支持 500 页大书）
+- **杂志模式** → 派工前先做内容地图并按 A/B/C/D 分级：教学/特稿/专栏/报道全译，广告只做中文摘要（产品/效果/价格/商家），封面/索引/订阅与代理名单保留原页；`grades.tsv` 让校验脚本对摘要页豁免字符比
 
 所有事故都写进了 `references/pitfalls.md`：整本反相扫描、263 张图倒置、581 行正文被启发式删掉、字体回退成第 4 个字面、页码画到封底、BOM 与 GBK 控制台乱码……
 

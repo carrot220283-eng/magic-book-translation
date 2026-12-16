@@ -34,6 +34,12 @@
 
 正文、图注说明、脚注、前言/序/引言、书信、广告解说（整页影印件除外，那种页标 `[FACSIMILE]` 保留原图）。
 
+{杂志项目：}本期按内容分级处理（见 `<proj>/CONTENT_MAP.md` 与 `grades.tsv`，你负责的页已标级）：
+A/B 级（教学/特稿/专栏/报道/讣告/书评/来信）逐段全译；C 级广告不逐句译，左侧写中文摘要
+（`# 广告标题` + `[NOTE] 广告摘要：产品名；效果一句话；价格；商家名与城市。`，src 侧对应
+`[NOTE]` 行写英文说明；广告含流程思路/patter 时在摘要中概括）；D 级（封面/索引/订阅与代理名单）
+保留原页，src/trans 写 `[FACSIMILE]` 或 `# 标题` + `[NOTE]` 说明。混合页正文全译、广告块一行摘要代替。
+
 ## 4. 魔术术语保留英文
 
 dribble / riffle shuffle / overhand shuffle / faro / in-faro / out-faro / faro control / break / jog /

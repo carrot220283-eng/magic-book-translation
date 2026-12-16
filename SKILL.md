@@ -1,18 +1,22 @@
 ---
 name: magic-book-translation
 description: >-
-  Use this skill when the user wants a magic book (PDF) translated into Chinese and rebuilt as a PDF —
-  翻译这本书、翻译 books 里的 XXX.pdf、魔术书翻译、中文重排版、扫描书对照版、OCR 转写、左译文右原页。
+  Use this skill when the user wants a magic book or magic magazine (PDF) translated into Chinese and
+  rebuilt as a PDF — 翻译这本书、翻译这期杂志、翻译 books 里的 XXX.pdf、魔术书翻译、魔术杂志翻译、
+  中文重排版、扫描书对照版、OCR 转写、左译文右原页、杂志内容分级翻译。
   It classifies each PDF as A (vector text → A4 reflow) or B/C (scanned → visual transcription + facing-page
   edition), estimates workload, preps page images, dispatches per-page transcription and translation with a
   glossary, rebuilds subset fonts, builds the PDF, runs structural QA gates and delivers atomically.
+  Magazines additionally get a content map and A/B/C/D content grading before dispatch (see §2.5):
+  core content fully translated, advertisements summarized in Chinese, indexes/subscription pages retained.
   Not for card-knowledge-base work (_kb400), plain text translation without layout rebuild, or editing an
   already delivered PDF.
 ---
 
 # Magic Book Translation → 中文版
 
-把一本英文（或西语）魔术书 PDF 做成中文版 PDF。两条路线，**先判书型再动手**：
+把一本英文（或西语）魔术书、或一期魔术杂志 PDF 做成中文版 PDF。两条路线，**先判书型再动手**；
+杂志还要在派工前多做一步**内容分级**（§2.5），不要把杂志当书整本全译：
 
 | 书型 | 判定 | 成品 |
 |---|---|---|
@@ -42,6 +46,8 @@ python scripts/classify_pdf.py --books "<books>" --all     # 连交付目录一�
 
 **报给用户时必须写清**：哪一类、走哪条路线、预计页数/体积/工时、已知风险（例如影印件页保留原图不翻译）。
 判错路线后面全废：B/C 类不要做 A4 重排，A 类不要做对照版。
+**杂志在此步还要报内容分级方案**（§2.5）：先看目录页做内容地图，给出 A/B/C/D 各多少页；
+用户没指定分级口径时，先确认再派工，不要默认整期全译。
 
 ## 2. 路线 A — 矢量文字书 → A4 重排
 
@@ -111,12 +117,50 @@ python scripts/merge_units.py "<proj>"                    # 全 done 后合并�
 `mk_fonts_*`、构建后 `glyphchk.py` 无缺字、成品 ≤3 字体、交付只走 `deliver.py`；禁 ASCII 直引号/上标/
 连字/`•`/花色符号；每波派工按 `merge_units.py --status` 核对落盘数，页界以 `units.json` 为准。
 
+## 2.5 杂志模式 — 内容分级（杂志必走，书跳过）
+
+杂志与书的根本区别是内容异质：同一期里混着教学、特稿、专栏、报道、广告、索引、订购信息。
+整期逐页全译会把大量工时耗在广告文案和名单上。**派工前先做内容地图，再按级处理**，
+对照版页数与原刊一一对应、不丢页，左侧能看出每页是什么级别。
+
+**第 0 步 — 内容地图**：先读目录页（In This Issue / Contents）与各页页图，把每一页标级，
+写入 `<proj>/CONTENT_MAP.md`（页号、栏目/标题、级别；混合页注明处理方式），同时写
+`<proj>/grades.tsv`（每行 `页号<TAB>级别`，如 `2\tC`），供 `check_dual.py` 做分级校验。
+分级口径用户已指定就照办；没指定就按下面默认方案报给用户确认后再派工。
+
+| 级别 | 内容 | 处理 |
+|---|---|---|
+| **A 全译** | 魔术教学（Trick Section 及专栏中的流程讲解）、特稿/专访、固定专栏 | 逐段视觉转写 + 全译，执行 §4 全部硬规则 |
+| **B 全译** | 大会报道、讣告、书评/产品评测、读者来信、公会/协会新闻、编辑部文章 | 同 A 全译 |
+| **C 摘要** | 整版/半版广告、产品目录式广告、订购广告 | 不逐句转写翻译，左侧写中文摘要（见下） |
+| **D 保留原页** | 封面、封底、整页照片、索引、刊头/订阅价/海外代理商名单、纯名单/价格表页 | 左侧只标注说明，原页保留 |
+
+**C 级格式**（src/trans 行结构仍一一对应）：
+```
+src:   # The $100 Kit
+       [NOTE] (Advertisement: product, effect, price, dealer.)
+trans: # The $100 Kit
+       [NOTE] 广告摘要：产品名（保留英文）；效果一句话；价格；商家名与城市。
+```
+广告中若含流程思路、表演台词（patter）等有学习价值的内容，摘要中必须点出并概括要点；
+纯促销话术不译。半版广告与正文同页时，正文按其级别全译，广告块用一行 `[NOTE]` 摘要代替。
+
+**D 级格式**：src/trans 各一行 `[FACSIMILE]`，或 `# 标题` + `[NOTE]（本页为索引/订购信息，保留原页）`。
+目录页例外：条目照抄英文保留（便于与正文对照），刊务信息部分按 D 级说明处理，不逐段译地址名单。
+
+**校验**：C/D 页 src 侧正文行只留标题与 `[NOTE]`/`[FACSIMILE]` 标记行；
+`check_dual.py` 读到 `grades.tsv` 时对 C/D 页豁免中英字符比与"疑似未译"判定（摘要本就短于原文），
+行数/标记/引号/异常字符仍照查；A/B 页字符比仍须落在 0.35–0.75。
+已全译的广告页改摘要前，先把全译版 src/trans 备份到 `<proj>/archive_full/`，不直接删除。
+多期连做时分级口径与固定专栏名全程一致，术语表跨期复用，不要每期重新裁决。
+
 ## 4. 翻译硬规则（A 与 B/C 完全同一套）
 
 - **不翻译**：章节/part/小节标题、魔术与流程名、人名、书名刊名公司名、`PHOTOGRAPH N` / `Figure N` /
   `NOTE.` / `EFFECT: / METHOD: / PREPARATION: / SECRET AND PATTER:` 等字段标签、原书印刷页码。
   国名/城市/民族名按已交付书惯例汉化（埃及、印度、中国、日本、欧洲、罗马、芝加哥、伦敦…），人名一律不译。
-- **必翻译**：正文、图注说明、脚注、前言/引言/序、书信、广告解说（影印件页除外，整页放原图）。
+- **必翻译**：正文、图注说明、脚注、前言/引言/序、书信、广告解说（影印件页除外，整页放原图；
+  杂志 C 级广告按 §2.5 只做中文摘要，D 级页保留原页，分级裁决优先于本条）。
 - **魔术术语保留英文**且全书一种写法：dribble / riffle shuffle / overhand shuffle / faro / in-faro /
   out-faro / faro control / break / jog / in-jog / out-jog / spread / palm / pass / cull / packet /
   strip / glimpse / force / crimp / gaff / servante / thumb tip / tapered deck / stripper deck …
@@ -135,6 +179,7 @@ python scripts/merge_units.py "<proj>"                    # 全 done 后合并�
 - [ ] 目录页码与正文一致；书签抽 3 条落点正确；页码只在正文页（不画到封底）
 - [ ] 术语一致；无残留 ASCII 直引号；无 `**` / `|` / 项目符号残留；无 `<`、`ANG` 类乱码残片
 - [ ] 扫描书：页配对（每原页 1 首页 + 续页递增）+ 覆盖率（译段数 = 转写段数，中/英字符比 0.35–0.75）
+- [ ] 杂志：内容地图与 grades.tsv 齐全；A/B 页全译覆盖率达标，C 页摘要含产品/效果/价格/商家，D 页保留原页且有说明；汇报写清各级别页数
 - [ ] 交付目录无临时文件；文件名与用户要求一致；汇报里写清已知问题
 
 交付：构建到 `<proj>/out/` → QA 通过 → `deliver.py` 复制到临时名、校验页数/字体、`os.replace` 原子替换。

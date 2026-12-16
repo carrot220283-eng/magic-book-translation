@@ -18,6 +18,13 @@ Rules enforced:
   * a body line still mostly latin while the Chinese is tiny = probably untranslated
   * zh/en character ratio per page within 0.35-0.75 (too low = dropped text)
 
+Magazine grading (optional): if <proj>/grades.tsv exists (one `page<TAB>grade`
+per line, grade in A/B/C/D; see SKILL.md section 2.5), C pages (advertisement
+summaries) and D pages (retained original pages) are exempt from the ratio and
+probably-untranslated checks -- a summary is legitimately far shorter than the
+ad copy it replaces. Line/marker/quote/exotic-character checks still apply.
+Without grades.tsv the behaviour is exactly the book behaviour above.
+
 Exit 1 when a page fails, so a translator can loop with it every 5-10 pages.
 Report -> <proj>/_check_dual.txt.
 """
@@ -100,7 +107,25 @@ def parse_pages(spec, valid):
     return sorted(keep)
 
 
-def check_page(proj, num, strict):
+def load_grades(proj):
+    """Optional magazine content grades: <proj>/grades.tsv, page<TAB>A|B|C|D."""
+    path = os.path.join(proj, "grades.tsv")
+    grades = {}
+    if not os.path.exists(path):
+        return grades
+    with io.open(path, encoding="utf-8", errors="replace") as f:
+        for raw in f:
+            parts = raw.strip().split()
+            if len(parts) != 2:
+                continue
+            page = parts[0].lstrip("pP").lstrip("0") or "0"
+            grade = parts[1].upper()
+            if page.isdigit() and grade in ("A", "B", "C", "D"):
+                grades[int(page)] = grade
+    return grades
+
+
+def check_page(proj, num, strict, grade=""):
     fails, warns = [], []
     img = os.path.join(proj, "pages", "p%04d.jpg" % num)
     sd = src_label(proj)
@@ -150,7 +175,7 @@ def check_page(proj, num, strict):
         if body.count("“") != body.count("”"):
             warns.append("line %d unbalanced “ ”" % (i + 1))
         c, l = cjk_lat(body)
-        if l > 120 and c < max(8, l * 0.15) and mo != "[FIG]":
+        if grade not in ("C", "D") and l > 120 and c < max(8, l * 0.15) and mo != "[FIG]":
             warns.append("line %d may be untranslated (cjk=%d lat=%d)" % (i + 1, c, l))
 
     o_text = "\n".join(x for x in o if not marker(x))
@@ -158,7 +183,9 @@ def check_page(proj, num, strict):
     oc, ol = cjk_lat(o_text)
     tc, tl = cjk_lat(t_text)
     ratio = (tc / float(oc)) if oc else 0.0
-    if oc >= 200:
+    if grade in ("C", "D"):
+        pass  # magazine summary / retained page: ratio check does not apply
+    elif oc >= 200:
         if ratio < RATIO_LO:
             fails.append("zh/en ratio %.2f < %.2f - translation looks incomplete (%d/%d chars)"
                          % (ratio, RATIO_LO, tc, oc))
@@ -196,12 +223,20 @@ def main(argv=None):
     if not valid:
         raise SystemExit("no pages/pNNNN.jpg - run prep_dual.py first")
     sel = parse_pages(args.pages, valid)
+    grades = load_grades(proj)
     print("project : %s" % proj)
     print("pages   : %d image(s), checking %d" % (len(valid), len(sel)))
+    if grades:
+        counts = {}
+        for num in sel:
+            if num in grades:
+                counts[grades[num]] = counts.get(grades[num], 0) + 1
+        print("grades  : %s (C/D exempt from ratio check)"
+              % " ".join("%s=%d" % (g, counts[g]) for g in sorted(counts)))
 
     report, total_fail, total_warn = ["project: %s" % proj], 0, 0
     for num in sel:
-        fails, warns = check_page(proj, num, args.strict)
+        fails, warns = check_page(proj, num, args.strict, grades.get(num, ""))
         total_fail += len(fails)
         total_warn += len(warns)
         if fails or not args.quiet:
